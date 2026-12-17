@@ -4,11 +4,11 @@ namespace FoxAndGeese.Core;
 
 public sealed class GameState
 {
-    private GameState(Dictionary<BoardPosition, Piece> pieces)
+    public GameState(IReadOnlyDictionary<BoardPosition, Piece> pieces, Side sideToMove, int capturedGeese)
     {
-        Pieces = new ReadOnlyDictionary<BoardPosition, Piece>(pieces);
-        SideToMove = Side.Geese;
-        CapturedGeese = 0;
+        Pieces = new ReadOnlyDictionary<BoardPosition, Piece>(new Dictionary<BoardPosition, Piece>(pieces));
+        SideToMove = sideToMove;
+        CapturedGeese = capturedGeese;
     }
 
     public IReadOnlyDictionary<BoardPosition, Piece> Pieces { get; }
@@ -34,6 +34,6 @@ public sealed class GameState
 
         int center = (BoardGeometry.Size + 1) / 2;
         pieces.Add(new BoardPosition(center, center), Piece.Fox);
-        return new GameState(pieces);
+        return new GameState(pieces, Side.Geese, 0);
     }
 }
