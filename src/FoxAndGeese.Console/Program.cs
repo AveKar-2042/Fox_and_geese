@@ -49,9 +49,10 @@ public static class Program
                 continue;
             }
 
-            if (game.TryStep(move, out GameState next) != MoveError.None)
+            MoveError error = game.TryStep(move, out GameState next);
+            if (error != MoveError.None)
             {
-                output.WriteLine("Недопустимый ход. Попробуйте ещё раз.");
+                output.WriteLine(ExplainError(error));
                 continue;
             }
 
@@ -59,6 +60,21 @@ public static class Program
             output.WriteLine($"Введён ход {FormatSquare(move.From)} {FormatSquare(move.To)}");
             BoardRenderer.Draw(output, game);
         }
+    }
+
+    private static string ExplainError(MoveError error)
+    {
+        return error switch
+        {
+            MoveError.InvalidSource => "Начальная клетка вне игрового поля.",
+            MoveError.EmptySource => "На начальной клетке нет фигуры.",
+            MoveError.OpponentPiece => "Вы выбрали фигуру соперника.",
+            MoveError.InvalidDestination => "Конечная клетка вне игрового поля.",
+            MoveError.OccupiedDestination => "Конечная клетка уже занята.",
+            MoveError.InvalidGooseMove => "Гусь ходит на одну клетку вперёд по своему столбцу.",
+            MoveError.InvalidFoxStep => "Лиса делает шаг на одну клетку по горизонтали или вертикали.",
+            _ => "Недопустимый ход. Попробуйте ещё раз."
+        };
     }
 
     private static string? ReadName(TextReader input, TextWriter output, string side)

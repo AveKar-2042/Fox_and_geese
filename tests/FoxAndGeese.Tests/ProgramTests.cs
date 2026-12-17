@@ -118,4 +118,36 @@ public sealed class ProgramTests
         Assert.DoesNotContain("Введён ход C3 C5", lines);
         Assert.Contains("4 . . Г Л . . .", lines);
     }
+
+    [Theory]
+    [InlineData("A1 C4", "Начальная клетка вне")]
+    [InlineData("C4 C5", "нет фигуры")]
+    [InlineData("D4 E4", "фигуру соперника")]
+    [InlineData("A3 A2", "Конечная клетка вне")]
+    [InlineData("D3 D4", "уже занята")]
+    [InlineData("C3 C5", "Гусь ходит")]
+    public void RejectedMoveExplainsErrorAndLetsSamePlayerRetry(string move, string reason)
+    {
+        using var input = new StringReader($"Иван\nЛена\n{move}\nC3 C4");
+        using var output = new StringWriter();
+
+        Program.Run(output, input);
+
+        string text = output.ToString();
+        Assert.Contains(reason, text);
+        Assert.Contains("Введён ход C3 C4", text);
+        Assert.Equal(2, text.Split(output.NewLine).Count(line => line == "Ходит Иван"));
+    }
+
+    [Fact]
+    public void DiagonalFoxStepExplainsAllowedDirections()
+    {
+        using var input = new StringReader("Иван\nЛена\nC3 C4\nD4 E5\nD4 E4");
+        using var output = new StringWriter();
+
+        Program.Run(output, input);
+
+        Assert.Contains("по горизонтали или вертикали", output.ToString());
+        Assert.Contains("Введён ход D4 E4", output.ToString());
+    }
 }
