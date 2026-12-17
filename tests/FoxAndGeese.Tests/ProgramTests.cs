@@ -34,4 +34,30 @@ public sealed class ProgramTests
         ];
         Assert.Equal(expected, output.ToString().Split(output.NewLine).Skip(1).Take(8));
     }
+
+    [Fact]
+    public void RunRetriesInvalidInputUntilMoveIsParsed()
+    {
+        using var input = new StringReader("C3\nQ9 D4\n\n c3   C4 ");
+        using var output = new StringWriter();
+
+        Program.Run(output, input);
+
+        string[] lines = output.ToString().Split(output.NewLine);
+        Assert.Equal(3, lines.Count(line => line.StartsWith("Неверный формат")));
+        Assert.Equal(4, lines.Count(line => line.StartsWith("Введите ход")));
+        Assert.Contains("Введён ход C3 C4", lines);
+    }
+
+    [Fact]
+    public void RunStopsWhenInputEndsAfterAnError()
+    {
+        using var input = new StringReader("C3");
+        using var output = new StringWriter();
+
+        Program.Run(output, input);
+
+        Assert.Contains("Неверный формат", output.ToString());
+        Assert.DoesNotContain("Введён ход", output.ToString());
+    }
 }

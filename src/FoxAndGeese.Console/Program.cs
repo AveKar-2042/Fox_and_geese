@@ -18,10 +18,22 @@ public static class Program
             return;
         }
 
-        output.WriteLine("Введите ход (например, C3 C4):");
-        if (MoveParser.TryParse(input.ReadLine(), out Move move))
+        while (true)
         {
-            output.WriteLine($"Введён ход {FormatSquare(move.From)} {FormatSquare(move.To)}");
+            output.WriteLine("Введите ход (например, C3 C4):");
+            string? line = input.ReadLine();
+            if (line is null)
+            {
+                return;
+            }
+
+            if (MoveParser.TryParse(line, out Move move))
+            {
+                output.WriteLine($"Введён ход {FormatSquare(move.From)} {FormatSquare(move.To)}");
+                return;
+            }
+
+            output.WriteLine("Неверный формат. Введите две клетки через пробел, используя буквы A–G и цифры 1–7.");
         }
     }
 
