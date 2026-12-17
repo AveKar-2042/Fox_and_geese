@@ -15,6 +15,26 @@ public sealed class GameState
     public Side SideToMove { get; }
     public int CapturedGeese { get; }
 
+    public MoveError TryStep(Move move, out GameState next)
+    {
+        MoveError error = SideToMove == Side.Geese
+            ? MoveValidator.CheckGooseMove(this, move)
+            : MoveValidator.CheckFoxStep(this, move);
+
+        if (error != MoveError.None)
+        {
+            next = this;
+            return error;
+        }
+
+        var pieces = new Dictionary<BoardPosition, Piece>(Pieces);
+        pieces.Remove(move.From);
+        pieces.Add(move.To, Pieces[move.From]);
+        Side nextSide = SideToMove == Side.Geese ? Side.Fox : Side.Geese;
+        next = new GameState(pieces, nextSide, CapturedGeese);
+        return MoveError.None;
+    }
+
     public static GameState CreateInitial()
     {
         const int lastGooseRow = 3;

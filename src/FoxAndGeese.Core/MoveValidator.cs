@@ -7,7 +7,9 @@ public enum MoveError
     EmptySource,
     OpponentPiece,
     InvalidDestination,
-    OccupiedDestination
+    OccupiedDestination,
+    InvalidGooseMove,
+    InvalidFoxStep
 }
 
 public static class MoveValidator
@@ -36,5 +38,52 @@ public static class MoveValidator
         }
 
         return game.Pieces.ContainsKey(move.To) ? MoveError.OccupiedDestination : MoveError.None;
+    }
+
+    public static MoveError CheckGooseMove(GameState game, Move move)
+    {
+        MoveError sourceError = CheckSource(game, move);
+        if (sourceError != MoveError.None)
+        {
+            return sourceError;
+        }
+
+        if (game.SideToMove != Side.Geese)
+        {
+            return MoveError.InvalidGooseMove;
+        }
+
+        MoveError destinationError = CheckDestination(game, move);
+        if (destinationError != MoveError.None)
+        {
+            return destinationError;
+        }
+
+        bool forward = move.To.Row == move.From.Row + 1 && move.To.Column == move.From.Column;
+        return forward ? MoveError.None : MoveError.InvalidGooseMove;
+    }
+
+    public static MoveError CheckFoxStep(GameState game, Move move)
+    {
+        MoveError sourceError = CheckSource(game, move);
+        if (sourceError != MoveError.None)
+        {
+            return sourceError;
+        }
+
+        if (game.SideToMove != Side.Fox)
+        {
+            return MoveError.InvalidFoxStep;
+        }
+
+        MoveError destinationError = CheckDestination(game, move);
+        if (destinationError != MoveError.None)
+        {
+            return destinationError;
+        }
+
+        int rows = Math.Abs(move.To.Row - move.From.Row);
+        int columns = Math.Abs(move.To.Column - move.From.Column);
+        return rows + columns == 1 ? MoveError.None : MoveError.InvalidFoxStep;
     }
 }

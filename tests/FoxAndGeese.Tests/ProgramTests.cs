@@ -45,7 +45,7 @@ public sealed class ProgramTests
 
         string[] lines = output.ToString().Split(output.NewLine);
         Assert.Equal(3, lines.Count(line => line.StartsWith("Неверный формат")));
-        Assert.Equal(4, lines.Count(line => line.StartsWith("Введите ход")));
+        Assert.Equal(5, lines.Count(line => line.StartsWith("Введите ход")));
         Assert.Contains("Введён ход C3 C4", lines);
     }
 
@@ -86,5 +86,36 @@ public sealed class ProgramTests
         Program.Run(output, input);
 
         Assert.DoesNotContain("Введите ход", output.ToString());
+    }
+
+    [Fact]
+    public void RunRedrawsBoardAndSwitchesPlayersAfterEachStep()
+    {
+        using var input = new StringReader("Иван\nЛена\nC3 C4\nD4 E4");
+        using var output = new StringWriter();
+
+        Program.Run(output, input);
+
+        string[] lines = output.ToString().Split(output.NewLine);
+        Assert.Equal(new[] { "Ходит Иван", "Ходит Лена", "Ходит Иван" },
+            lines.Where(line => line.StartsWith("Ходит ")));
+        Assert.Contains("3 Г Г . Г Г Г Г", lines);
+        Assert.Contains("4 . . Г Л . . .", lines);
+        Assert.Contains("4 . . Г . Л . .", lines);
+    }
+
+    [Fact]
+    public void RejectedStepKeepsTheSamePlayerAndPosition()
+    {
+        using var input = new StringReader("Иван\nЛена\nC3 C5\nC3 C4");
+        using var output = new StringWriter();
+
+        Program.Run(output, input);
+
+        string[] lines = output.ToString().Split(output.NewLine);
+        Assert.Equal(new[] { "Ходит Иван", "Ходит Иван", "Ходит Лена" },
+            lines.Where(line => line.StartsWith("Ходит ")));
+        Assert.DoesNotContain("Введён ход C3 C5", lines);
+        Assert.Contains("4 . . Г Л . . .", lines);
     }
 }

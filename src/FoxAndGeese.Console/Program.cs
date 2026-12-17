@@ -12,7 +12,8 @@ public static class Program
     public static void Run(TextWriter output, TextReader? input = null)
     {
         output.WriteLine("Лиса и гуси");
-        BoardRenderer.Draw(output, GameState.CreateInitial());
+        var game = GameState.CreateInitial();
+        BoardRenderer.Draw(output, game);
         if (input is null)
         {
             return;
@@ -33,6 +34,8 @@ public static class Program
         output.WriteLine($"Гуси — {geesePlayer}. Лиса — {foxPlayer}.");
         while (true)
         {
+            string currentPlayer = game.SideToMove == Side.Geese ? geesePlayer : foxPlayer;
+            output.WriteLine($"Ходит {currentPlayer}");
             output.WriteLine("Введите ход (например, C3 C4):");
             string? line = input.ReadLine();
             if (line is null)
@@ -40,13 +43,21 @@ public static class Program
                 return;
             }
 
-            if (MoveParser.TryParse(line, out Move move))
+            if (!MoveParser.TryParse(line, out Move move))
             {
-                output.WriteLine($"Введён ход {FormatSquare(move.From)} {FormatSquare(move.To)}");
-                return;
+                output.WriteLine("Неверный формат. Введите две клетки через пробел, используя буквы A–G и цифры 1–7.");
+                continue;
             }
 
-            output.WriteLine("Неверный формат. Введите две клетки через пробел, используя буквы A–G и цифры 1–7.");
+            if (game.TryStep(move, out GameState next) != MoveError.None)
+            {
+                output.WriteLine("Недопустимый ход. Попробуйте ещё раз.");
+                continue;
+            }
+
+            game = next;
+            output.WriteLine($"Введён ход {FormatSquare(move.From)} {FormatSquare(move.To)}");
+            BoardRenderer.Draw(output, game);
         }
     }
 
