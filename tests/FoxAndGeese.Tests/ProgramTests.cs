@@ -38,7 +38,7 @@ public sealed class ProgramTests
     [Fact]
     public void RunRetriesInvalidInputUntilMoveIsParsed()
     {
-        using var input = new StringReader("C3\nQ9 D4\n\n c3   C4 ");
+        using var input = new StringReader("Иван\nЛена\nC3\nQ9 D4\n\n c3   C4 ");
         using var output = new StringWriter();
 
         Program.Run(output, input);
@@ -52,12 +52,39 @@ public sealed class ProgramTests
     [Fact]
     public void RunStopsWhenInputEndsAfterAnError()
     {
-        using var input = new StringReader("C3");
+        using var input = new StringReader("Иван\nЛена\nC3");
         using var output = new StringWriter();
 
         Program.Run(output, input);
 
         Assert.Contains("Неверный формат", output.ToString());
         Assert.DoesNotContain("Введён ход", output.ToString());
+    }
+
+    [Fact]
+    public void RunRetriesBlankNamesAndShowsBothSides()
+    {
+        using var input = new StringReader("  \n Иван \n\nЛена\nC3 C4");
+        using var output = new StringWriter();
+
+        Program.Run(output, input);
+
+        string text = output.ToString();
+        Assert.Equal(2, text.Split(output.NewLine).Count(line => line == "Имя не может быть пустым."));
+        Assert.Contains("Гуси — Иван. Лиса — Лена.", text);
+        Assert.Contains("Введён ход C3 C4", text);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("Иван")]
+    public void RunStopsIfInputEndsDuringNameEntry(string names)
+    {
+        using var input = new StringReader(names);
+        using var output = new StringWriter();
+
+        Program.Run(output, input);
+
+        Assert.DoesNotContain("Введите ход", output.ToString());
     }
 }

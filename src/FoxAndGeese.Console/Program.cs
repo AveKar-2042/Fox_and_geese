@@ -18,6 +18,19 @@ public static class Program
             return;
         }
 
+        string? geesePlayer = ReadName(input, output, "гусей");
+        if (geesePlayer is null)
+        {
+            return;
+        }
+
+        string? foxPlayer = ReadName(input, output, "лису");
+        if (foxPlayer is null)
+        {
+            return;
+        }
+
+        output.WriteLine($"Гуси — {geesePlayer}. Лиса — {foxPlayer}.");
         while (true)
         {
             output.WriteLine("Введите ход (например, C3 C4):");
@@ -34,6 +47,21 @@ public static class Program
             }
 
             output.WriteLine("Неверный формат. Введите две клетки через пробел, используя буквы A–G и цифры 1–7.");
+        }
+    }
+
+    private static string? ReadName(TextReader input, TextWriter output, string side)
+    {
+        while (true)
+        {
+            output.WriteLine($"Введите имя игрока за {side}:");
+            string? name = input.ReadLine()?.Trim();
+            if (name is null || name.Length > 0)
+            {
+                return name;
+            }
+
+            output.WriteLine("Имя не может быть пустым.");
         }
     }
 
