@@ -32,8 +32,23 @@ public static class Program
         }
 
         output.WriteLine($"Гуси — {geesePlayer}. Лиса — {foxPlayer}.");
+        Play(game, geesePlayer, foxPlayer, input, output);
+    }
+
+    public static void Play(GameState game, string geesePlayer, string foxPlayer,
+        TextReader input, TextWriter output)
+    {
         while (true)
         {
+            Side? winner = GameResult.GetWinner(game);
+            if (winner.HasValue)
+            {
+                string player = winner == Side.Geese ? geesePlayer : foxPlayer;
+                string side = winner == Side.Geese ? "гуси" : "лиса";
+                output.WriteLine($"Победитель — {player} ({side}).");
+                return;
+            }
+
             string currentPlayer = game.SideToMove == Side.Geese ? geesePlayer : foxPlayer;
             output.WriteLine($"Ходит {currentPlayer}");
             output.WriteLine("Введите ход (например, C3 C4):");
@@ -72,6 +87,8 @@ public static class Program
             MoveError.InvalidDestination => "Конечная клетка вне игрового поля.",
             MoveError.OccupiedDestination => "Конечная клетка уже занята.",
             MoveError.InvalidGooseMove => "Гусь ходит на одну клетку вперёд по своему столбцу.",
+            MoveError.NoGooseToCapture => "Для прыжка между клетками должен стоять гусь.",
+            MoveError.InvalidFoxJump => "Лиса прыгает через гуся по прямой на две клетки.",
             MoveError.InvalidFoxStep => "Лиса делает шаг на одну клетку по горизонтали или вертикали.",
             _ => "Недопустимый ход. Попробуйте ещё раз."
         };

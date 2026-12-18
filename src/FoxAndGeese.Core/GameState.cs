@@ -21,6 +21,14 @@ public sealed class GameState
             ? MoveValidator.CheckGooseMove(this, move)
             : MoveValidator.CheckFoxStep(this, move);
 
+        bool jump = error == MoveError.InvalidFoxStep &&
+            (Math.Abs(move.To.Row - move.From.Row) == 2 ||
+             Math.Abs(move.To.Column - move.From.Column) == 2);
+        if (jump)
+        {
+            error = MoveValidator.CheckFoxJump(this, move);
+        }
+
         if (error != MoveError.None)
         {
             next = this;
@@ -30,8 +38,18 @@ public sealed class GameState
         var pieces = new Dictionary<BoardPosition, Piece>(Pieces);
         pieces.Remove(move.From);
         pieces.Add(move.To, Pieces[move.From]);
+        int captures = CapturedGeese;
+        if (jump)
+        {
+            var middle = new BoardPosition(
+                (move.From.Row + move.To.Row) / 2,
+                (move.From.Column + move.To.Column) / 2);
+            pieces.Remove(middle);
+            captures++;
+        }
+
         Side nextSide = SideToMove == Side.Geese ? Side.Fox : Side.Geese;
-        next = new GameState(pieces, nextSide, CapturedGeese);
+        next = new GameState(pieces, nextSide, captures);
         return MoveError.None;
     }
 
