@@ -6,7 +6,39 @@ public static class Program
 {
     public static void Main()
     {
-        Run(System.Console.Out, System.Console.In);
+        RunMenu(System.Console.Out, System.Console.In);
+    }
+
+    public static void RunMenu(TextWriter output, TextReader input)
+    {
+        while (true)
+        {
+            output.WriteLine("Лиса и гуси");
+            output.WriteLine("1. Новая игра");
+            output.WriteLine("2. Загрузить игру");
+            output.WriteLine("3. Рекорды");
+            output.WriteLine("4. Выход");
+            output.WriteLine("Выберите пункт от 1 до 4.");
+
+            switch (input.ReadLine()?.Trim())
+            {
+                case "1":
+                    Run(output, input);
+                    return;
+                case "2":
+                    output.WriteLine("Загрузка партии пока недоступна.");
+                    break;
+                case "3":
+                    output.WriteLine("Таблица рекордов пока недоступна.");
+                    break;
+                case "4":
+                case null:
+                    return;
+                default:
+                    output.WriteLine("Такого пункта нет. Попробуйте ещё раз.");
+                    break;
+            }
+        }
     }
 
     public static void Run(TextWriter output, TextReader? input = null)
