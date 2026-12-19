@@ -23,8 +23,11 @@ public static class Program
             switch (input.ReadLine()?.Trim())
             {
                 case "1":
-                    Run(output, input);
-                    return;
+                    if (!Run(output, input))
+                    {
+                        return;
+                    }
+                    break;
                 case "2":
                     output.WriteLine("Загрузка партии пока недоступна.");
                     break;
@@ -41,33 +44,33 @@ public static class Program
         }
     }
 
-    public static void Run(TextWriter output, TextReader? input = null)
+    public static bool Run(TextWriter output, TextReader? input = null)
     {
         output.WriteLine("Лиса и гуси");
         var game = GameState.CreateInitial();
         BoardRenderer.Draw(output, game);
         if (input is null)
         {
-            return;
+            return false;
         }
 
         string? geesePlayer = ReadName(input, output, "гусей");
         if (geesePlayer is null)
         {
-            return;
+            return false;
         }
 
         string? foxPlayer = ReadName(input, output, "лису");
         if (foxPlayer is null)
         {
-            return;
+            return false;
         }
 
         output.WriteLine($"Гуси — {geesePlayer}. Лиса — {foxPlayer}.");
-        Play(game, geesePlayer, foxPlayer, input, output);
+        return Play(game, geesePlayer, foxPlayer, input, output);
     }
 
-    public static void Play(GameState game, string geesePlayer, string foxPlayer,
+    public static bool Play(GameState game, string geesePlayer, string foxPlayer,
         TextReader input, TextWriter output)
     {
         while (true)
@@ -78,7 +81,7 @@ public static class Program
                 string player = winner == Side.Geese ? geesePlayer : foxPlayer;
                 string side = winner == Side.Geese ? "гуси" : "лиса";
                 output.WriteLine($"Победитель — {player} ({side}).");
-                return;
+                return true;
             }
 
             string currentPlayer = game.SideToMove == Side.Geese ? geesePlayer : foxPlayer;
@@ -87,7 +90,7 @@ public static class Program
             string? line = input.ReadLine();
             if (line is null)
             {
-                return;
+                return false;
             }
 
             if (!MoveParser.TryParse(line, out Move move))
