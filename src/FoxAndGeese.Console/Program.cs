@@ -1,3 +1,4 @@
+using FoxAndGeese.Data;
 using FoxAndGeese.Core;
 
 namespace FoxAndGeese.Console;
@@ -71,8 +72,9 @@ public static class Program
     }
 
     public static bool Play(GameState game, string geesePlayer, string foxPlayer,
-        TextReader input, TextWriter output)
+        TextReader input, TextWriter output, string savePath = "data/save.json")
     {
+        Guid gameId = Guid.NewGuid();
         while (true)
         {
             Side? winner = GameResult.GetWinner(game);
@@ -86,11 +88,20 @@ public static class Program
 
             string currentPlayer = game.SideToMove == Side.Geese ? geesePlayer : foxPlayer;
             output.WriteLine($"Ходит {currentPlayer}");
-            output.WriteLine("Введите ход (например, C3 C4):");
+            output.WriteLine("Введите ход (например, C3 C4) или save для сохранения:");
             string? line = input.ReadLine();
             if (line is null)
             {
                 return false;
+            }
+
+            if (line.Trim().Equals("save", StringComparison.OrdinalIgnoreCase))
+            {
+                var snapshot = GameSnapshotFactory.Create(gameId, foxPlayer, geesePlayer,
+                    game.SideToMove, game.CapturedGeese, game.Pieces);
+                bool saved = GameSnapshotFile.TrySave(savePath, snapshot, out string? saveError);
+                output.WriteLine(saved ? "Партия сохранена." : saveError);
+                continue;
             }
 
             if (!MoveParser.TryParse(line, out Move move))
