@@ -33,4 +33,32 @@ public sealed class SaveTests
             folder.Delete(recursive: true);
         }
     }
+
+    [Fact]
+    public void LoadResumesFoxTurnAndKeepsGameIdAfterCapture()
+    {
+        var folder = Directory.CreateTempSubdirectory();
+        try
+        {
+            string path = Path.Combine(folder.FullName, "save.json");
+            using var start = new StringReader("1\nИван\nЛена\nC3 C4\nsave");
+            Program.RunMenu(TextWriter.Null, start, path);
+            var original = GameSnapshotFile.Load(path);
+
+            using var resume = new StringReader("2\nD4 B4\nsave");
+            using var output = new StringWriter();
+            Program.RunMenu(output, resume, path);
+
+            var saved = GameSnapshotFile.Load(path);
+            Assert.Equal(original.GameId, saved.GameId);
+            Assert.Equal(1, saved.CapturedGeese);
+            Assert.Contains("Ходит Лена", output.ToString());
+            Assert.Contains("Ходит Иван", output.ToString());
+            Assert.DoesNotContain("Введите имя", output.ToString());
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
+    }
 }

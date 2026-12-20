@@ -29,13 +29,14 @@ public sealed class MenuTests
     }
 
     [Fact]
-    public void MenuRemainsAvailableAfterUnavailableOptions()
+    public void MissingSaveReturnsToMenu()
     {
         using var input = new StringReader("2\n3\n4");
         using var output = new StringWriter();
 
-        Program.RunMenu(output, input);
+        Program.RunMenu(output, input, Path.Combine(Path.GetTempPath(), Path.GetRandomFileName()));
 
+        Assert.Contains("Сохранение не найдено", output.ToString());
         string[] lines = output.ToString().Split(output.NewLine);
         Assert.Equal(3, lines.Count(line => line == "1. Новая игра"));
         Assert.Contains("2. Загрузить игру", lines);

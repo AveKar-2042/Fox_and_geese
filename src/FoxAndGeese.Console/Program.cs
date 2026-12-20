@@ -10,7 +10,7 @@ public static class Program
         RunMenu(System.Console.Out, System.Console.In);
     }
 
-    public static void RunMenu(TextWriter output, TextReader input)
+    public static void RunMenu(TextWriter output, TextReader input, string savePath = "data/save.json")
     {
         while (true)
         {
@@ -24,13 +24,26 @@ public static class Program
             switch (input.ReadLine()?.Trim())
             {
                 case "1":
-                    if (!Run(output, input))
+                    if (!Run(output, input, savePath))
                     {
                         return;
                     }
                     break;
                 case "2":
-                    output.WriteLine("Загрузка партии пока недоступна.");
+                    if (!GameSnapshotFile.TryLoad(savePath, out var snapshot, out var error) || snapshot is null)
+                    {
+                        output.WriteLine(error);
+                        break;
+                    }
+
+                    var game = GameSnapshotReader.Restore(snapshot);
+                    output.WriteLine($"Гуси — {snapshot.GeesePlayerName}. Лиса — {snapshot.FoxPlayerName}.");
+                    BoardRenderer.Draw(output, game);
+                    if (!Play(game, snapshot.GeesePlayerName, snapshot.FoxPlayerName,
+                        input, output, savePath, snapshot.GameId))
+                    {
+                        return;
+                    }
                     break;
                 case "3":
                     output.WriteLine("Таблица рекордов пока недоступна.");
@@ -45,7 +58,7 @@ public static class Program
         }
     }
 
-    public static bool Run(TextWriter output, TextReader? input = null)
+    public static bool Run(TextWriter output, TextReader? input = null, string savePath = "data/save.json")
     {
         output.WriteLine("Лиса и гуси");
         var game = GameState.CreateInitial();
@@ -68,13 +81,13 @@ public static class Program
         }
 
         output.WriteLine($"Гуси — {geesePlayer}. Лиса — {foxPlayer}.");
-        return Play(game, geesePlayer, foxPlayer, input, output);
+        return Play(game, geesePlayer, foxPlayer, input, output, savePath);
     }
 
     public static bool Play(GameState game, string geesePlayer, string foxPlayer,
-        TextReader input, TextWriter output, string savePath = "data/save.json")
+        TextReader input, TextWriter output, string savePath = "data/save.json", Guid? savedGameId = null)
     {
-        Guid gameId = Guid.NewGuid();
+        Guid gameId = savedGameId ?? Guid.NewGuid();
         while (true)
         {
             Side? winner = GameResult.GetWinner(game);
