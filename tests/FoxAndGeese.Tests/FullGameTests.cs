@@ -2,8 +2,13 @@ using FoxAndGeese.Console;
 
 namespace FoxAndGeese.Tests;
 
-public sealed class FullGameTests
+public sealed class FullGameTests : IDisposable
 {
+    private readonly DirectoryInfo folder = Directory.CreateTempSubdirectory();
+    private string SavePath => Path.Combine(folder.FullName, "save.json");
+
+    public void Dispose() => folder.Delete(true);
+
     private static readonly string[] Moves =
     [
         "C3 C4", "D4 B4",
@@ -26,7 +31,7 @@ public sealed class FullGameTests
             string.Join(Environment.NewLine, Moves), "D2 D1"));
         using var output = new StringWriter();
 
-        Program.Run(output, input);
+        Program.Run(output, input, SavePath);
 
         string[] lines = output.ToString().Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries);
         Assert.Equal(Moves.Select(move => $"Введён ход {move}"),
@@ -42,7 +47,7 @@ public sealed class FullGameTests
         using var input = new StringReader($"1\nИван\nЛена\n{firstGame}\n1\nАнна\nОлег\nC3 C4");
         using var output = new StringWriter();
 
-        Program.RunMenu(output, input);
+        Program.RunMenu(output, input, SavePath);
 
         string[] lines = output.ToString().Split(output.NewLine);
         int victory = Array.IndexOf(lines, "Победитель — Иван (гуси).");
@@ -54,6 +59,34 @@ public sealed class FullGameTests
         Assert.Contains("Ходит Олег", afterVictory);
     }
 
+    [Fact]
+    public void ReplayingSavedGameCountsVictoryOnce()
+    {
+        string moves = string.Join("\n", Moves);
+        using var input = new StringReader($"1\nИван\nЛена\nsave\n{moves}\n2\n{moves}\n3\n4");
+        using var output = new StringWriter();
+
+        Program.RunMenu(output, input, SavePath);
+
+        var lines = output.ToString().Split(output.NewLine);
+        Assert.Equal(2, lines.Count(line => line == "Победитель — Иван (гуси)."));
+        Assert.Contains("1. Иван — 1", lines);
+    }
+
+    [Fact]
+    public void BrokenResultsArePreservedAfterVictory()
+    {
+        string path = Path.Combine(folder.FullName, "results.json");
+        File.WriteAllText(path, "{");
+        using var input = new StringReader("1\nИван\nЛена\n" + string.Join("\n", Moves) + "\n4");
+        using var output = new StringWriter();
+
+        Program.RunMenu(output, input, SavePath);
+
+        Assert.Contains("Не удалось записать результат партии.", output.ToString());
+        Assert.Equal("{", File.ReadAllText(path));
+    }
+
     [Theory]
     [InlineData("")]
     [InlineData("1\nИван")]
@@ -63,7 +96,7 @@ public sealed class FullGameTests
         using var input = new StringReader(text);
         using var output = new StringWriter();
 
-        Program.RunMenu(output, input);
+        Program.RunMenu(output, input, SavePath);
 
         Assert.Single(output.ToString().Split(output.NewLine), line => line == "1. Новая игра");
         Assert.DoesNotContain("Победитель", output.ToString());

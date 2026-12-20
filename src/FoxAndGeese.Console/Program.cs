@@ -46,7 +46,7 @@ public static class Program
                     }
                     break;
                 case "3":
-                    ShowRecords(output, Path.Combine(Path.GetDirectoryName(savePath) ?? "", "results.json"));
+                    ShowRecords(output, ResultsPath(savePath));
                     break;
                 case "4":
                 case null:
@@ -56,6 +56,11 @@ public static class Program
                     break;
             }
         }
+    }
+
+    private static string ResultsPath(string savePath)
+    {
+        return Path.Combine(Path.GetDirectoryName(savePath) ?? "", "results.json");
     }
 
     private static void ShowRecords(TextWriter output, string path)
@@ -131,6 +136,16 @@ public static class Program
                 string player = winner == Side.Geese ? geesePlayer : foxPlayer;
                 string side = winner == Side.Geese ? "гуси" : "лиса";
                 output.WriteLine($"Победитель — {player} ({side}).");
+                try
+                {
+                    var result = new MatchResult(gameId, player, winner.Value);
+                    MatchResultFile.Add(ResultsPath(savePath), result);
+                }
+                catch (Exception writeError) when (writeError is IOException or UnauthorizedAccessException
+                    or System.Text.Json.JsonException)
+                {
+                    output.WriteLine("Не удалось записать результат партии.");
+                }
                 return true;
             }
 

@@ -3,8 +3,13 @@ using FoxAndGeese.Core;
 
 namespace FoxAndGeese.Tests;
 
-public sealed class GameEndTests
+public sealed class GameEndTests : IDisposable
 {
+    private readonly DirectoryInfo folder = Directory.CreateTempSubdirectory();
+    private string SavePath => Path.Combine(folder.FullName, "save.json");
+
+    public void Dispose() => folder.Delete(true);
+
     [Fact]
     public void LastGooseStepTrapsFoxAndEndsInput()
     {
@@ -20,7 +25,7 @@ public sealed class GameEndTests
         using var input = new StringReader("E6 E7\nC7 E7");
         using var output = new StringWriter();
 
-        Program.Play(game, "Иван", "Лена", input, output);
+        Program.Play(game, "Иван", "Лена", input, output, SavePath);
 
         Assert.Contains("Победитель — Иван (гуси).", output.ToString());
         Assert.Equal("C7 E7", input.ReadLine());
@@ -43,7 +48,7 @@ public sealed class GameEndTests
         using var input = new StringReader("C7 E7\nA3 A4");
         using var output = new StringWriter();
 
-        Program.Play(game, "Иван", "Лена", input, output);
+        Program.Play(game, "Иван", "Лена", input, output, SavePath);
 
         Assert.Contains("7     . . Л", output.ToString());
         Assert.Contains("Победитель — Лена (лиса).", output.ToString());
