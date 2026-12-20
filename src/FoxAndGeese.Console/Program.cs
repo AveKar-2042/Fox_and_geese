@@ -1,3 +1,4 @@
+using FoxAndGeese.Data;
 using FoxAndGeese.Core;
 
 namespace FoxAndGeese.Console;
@@ -6,22 +7,151 @@ public static class Program
 {
     public static void Main()
     {
-        Run(System.Console.Out, System.Console.In);
+        RunMenu(System.Console.Out, System.Console.In);
     }
 
-    public static void Run(TextWriter output, TextReader? input = null)
+    public static void RunMenu(TextWriter output, TextReader input)
+    {
+        while (true)
+        {
+            output.WriteLine("Лиса и гуси");
+            output.WriteLine("1. Новая игра");
+            output.WriteLine("2. Загрузить игру");
+            output.WriteLine("3. Рекорды");
+            output.WriteLine("4. Выход");
+            output.WriteLine("Выберите пункт от 1 до 4.");
+
+            switch (input.ReadLine()?.Trim())
+            {
+                case "1":
+                    if (!Run(output, input))
+                    {
+                        return;
+                    }
+                    break;
+                case "2":
+                    output.WriteLine("Загрузка партии пока недоступна.");
+                    break;
+                case "3":
+                    output.WriteLine("Таблица рекордов пока недоступна.");
+                    break;
+                case "4":
+                case null:
+                    return;
+                default:
+                    output.WriteLine("Такого пункта нет. Попробуйте ещё раз.");
+                    break;
+            }
+        }
+    }
+
+    public static bool Run(TextWriter output, TextReader? input = null)
     {
         output.WriteLine("Лиса и гуси");
-        BoardRenderer.Draw(output, GameState.CreateInitial());
+        var game = GameState.CreateInitial();
+        BoardRenderer.Draw(output, game);
         if (input is null)
         {
-            return;
+            return false;
         }
 
-        output.WriteLine("Введите ход (например, C3 C4):");
-        if (MoveParser.TryParse(input.ReadLine(), out Move move))
+        string? geesePlayer = ReadName(input, output, "гусей");
+        if (geesePlayer is null)
         {
+            return false;
+        }
+
+        string? foxPlayer = ReadName(input, output, "лису");
+        if (foxPlayer is null)
+        {
+            return false;
+        }
+
+        output.WriteLine($"Гуси — {geesePlayer}. Лиса — {foxPlayer}.");
+        return Play(game, geesePlayer, foxPlayer, input, output);
+    }
+
+    public static bool Play(GameState game, string geesePlayer, string foxPlayer,
+        TextReader input, TextWriter output, string savePath = "data/save.json")
+    {
+        Guid gameId = Guid.NewGuid();
+        while (true)
+        {
+            Side? winner = GameResult.GetWinner(game);
+            if (winner.HasValue)
+            {
+                string player = winner == Side.Geese ? geesePlayer : foxPlayer;
+                string side = winner == Side.Geese ? "гуси" : "лиса";
+                output.WriteLine($"Победитель — {player} ({side}).");
+                return true;
+            }
+
+            string currentPlayer = game.SideToMove == Side.Geese ? geesePlayer : foxPlayer;
+            output.WriteLine($"Ходит {currentPlayer}");
+            output.WriteLine("Введите ход (например, C3 C4) или save для сохранения:");
+            string? line = input.ReadLine();
+            if (line is null)
+            {
+                return false;
+            }
+
+            if (line.Trim().Equals("save", StringComparison.OrdinalIgnoreCase))
+            {
+                var snapshot = GameSnapshotFactory.Create(gameId, foxPlayer, geesePlayer,
+                    game.SideToMove, game.CapturedGeese, game.Pieces);
+                bool saved = GameSnapshotFile.TrySave(savePath, snapshot, out string? saveError);
+                output.WriteLine(saved ? "Партия сохранена." : saveError);
+                continue;
+            }
+
+            if (!MoveParser.TryParse(line, out Move move))
+            {
+                output.WriteLine("Неверный формат. Введите две клетки через пробел, используя буквы A–G и цифры 1–7.");
+                continue;
+            }
+
+            MoveError error = game.TryStep(move, out GameState next);
+            if (error != MoveError.None)
+            {
+                output.WriteLine(ExplainError(error));
+                continue;
+            }
+
+            game = next;
             output.WriteLine($"Введён ход {FormatSquare(move.From)} {FormatSquare(move.To)}");
+            BoardRenderer.Draw(output, game);
+        }
+    }
+
+    private static string ExplainError(MoveError error)
+    {
+        return error switch
+        {
+            MoveError.InvalidSource => "Начальная клетка вне игрового поля.",
+            MoveError.EmptySource => "На начальной клетке нет фигуры.",
+            MoveError.OpponentPiece => "Вы выбрали фигуру соперника.",
+            MoveError.InvalidDestination => "Конечная клетка вне игрового поля.",
+            MoveError.OccupiedDestination => "Конечная клетка уже занята.",
+            MoveError.InvalidGooseMove => "Гусь ходит на одну клетку вперёд по своему столбцу.",
+            MoveError.NoGooseToCapture => "Для прыжка между клетками должен стоять гусь.",
+            MoveError.InvalidFoxJump => "Лиса прыгает через гуся по прямой на две клетки.",
+            MoveError.InvalidFoxStep => "Лиса делает шаг на одну клетку по горизонтали или вертикали.",
+            _ => "Недопустимый ход. Попробуйте ещё раз."
+        };
+    }
+
+    private static string? ReadName(TextReader input, TextWriter output, string side)
+    {
+        while (true)
+        {
+            output.WriteLine($"Введите имя игрока за {side}:");
+            string? name = input.ReadLine()?.Trim();
+            if (name is null || name.Length > 0)
+            {
+                return name;
+            }
+
+            output.WriteLine("Имя не может быть пустым.");
         }
     }
 
