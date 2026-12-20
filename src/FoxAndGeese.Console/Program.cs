@@ -46,7 +46,7 @@ public static class Program
                     }
                     break;
                 case "3":
-                    output.WriteLine("Таблица рекордов пока недоступна.");
+                    ShowRecords(output, Path.Combine(Path.GetDirectoryName(savePath) ?? "", "results.json"));
                     break;
                 case "4":
                 case null:
@@ -55,6 +55,41 @@ public static class Program
                     output.WriteLine("Такого пункта нет. Попробуйте ещё раз.");
                     break;
             }
+        }
+    }
+
+    private static void ShowRecords(TextWriter output, string path)
+    {
+        try
+        {
+            var results = MatchResultFile.Load(path);
+            if (results.Count == 0)
+            {
+                output.WriteLine("Пока нет завершённых партий.");
+                return;
+            }
+
+            if (results.Any(result => result is null || string.IsNullOrWhiteSpace(result.WinnerName)))
+            {
+                output.WriteLine("Файл рекордов повреждён.");
+                return;
+            }
+
+            output.WriteLine("Рекорды — количество побед");
+            int place = 1;
+            foreach (var player in Leaderboard.GetRanking(results))
+            {
+                output.WriteLine($"{place}. {player.Name} — {player.Wins}");
+                place++;
+            }
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            output.WriteLine("Файл рекордов повреждён.");
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            output.WriteLine("Не удалось прочитать файл рекордов.");
         }
     }
 
