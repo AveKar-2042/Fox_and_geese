@@ -151,15 +151,23 @@ public static class Program
 
             string currentPlayer = game.SideToMove == Side.Geese ? geesePlayer : foxPlayer;
             output.WriteLine($"Ходит {currentPlayer}");
-            output.WriteLine("Введите ход (например, C3 C4) или команду (save — сохранить, pause — сохранить и выйти в меню):");
+            output.WriteLine("Введите ход (например, C3 C4) или команду:");
+            output.WriteLine("moves — доступные ходы, save — сохранить, pause — сохранить и выйти в меню.");
             string? line = input.ReadLine();
             if (line is null)
             {
                 return false;
             }
 
-            bool pause = line.Trim().Equals("pause", StringComparison.OrdinalIgnoreCase);
-            if (pause || line.Trim().Equals("save", StringComparison.OrdinalIgnoreCase))
+            string command = line.Trim();
+            if (command.Equals("moves", StringComparison.OrdinalIgnoreCase))
+            {
+                ShowMoves(game, output);
+                continue;
+            }
+
+            bool pause = command.Equals("pause", StringComparison.OrdinalIgnoreCase);
+            if (pause || command.Equals("save", StringComparison.OrdinalIgnoreCase))
             {
                 var snapshot = GameSnapshotFactory.Create(gameId, foxPlayer, geesePlayer,
                     game.SideToMove, game.CapturedGeese, game.Pieces);
@@ -188,6 +196,18 @@ public static class Program
             game = next;
             output.WriteLine($"Введён ход {FormatSquare(move.From)} {FormatSquare(move.To)}");
             BoardRenderer.Draw(output, game);
+        }
+    }
+
+    private static void ShowMoves(GameState game, TextWriter output)
+    {
+        var moves = game.SideToMove == Side.Fox
+            ? FoxMoves.GetLegalMoves(game)
+            : GooseMoves.GetLegalMoves(game);
+        output.WriteLine("Доступные ходы:");
+        foreach (var move in moves)
+        {
+            output.WriteLine($"{FormatSquare(move.From)} {FormatSquare(move.To)}");
         }
     }
 
