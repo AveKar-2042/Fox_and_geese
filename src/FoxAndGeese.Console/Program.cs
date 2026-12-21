@@ -10,7 +10,7 @@ public static class Program
         RunMenu(System.Console.Out, System.Console.In);
     }
 
-    public static void RunMenu(TextWriter output, TextReader input)
+    public static void RunMenu(TextWriter output, TextReader input, string savePath = "data/save.json")
     {
         while (true)
         {
@@ -24,16 +24,29 @@ public static class Program
             switch (input.ReadLine()?.Trim())
             {
                 case "1":
-                    if (!Run(output, input))
+                    if (!Run(output, input, savePath))
                     {
                         return;
                     }
                     break;
                 case "2":
-                    output.WriteLine("Загрузка партии пока недоступна.");
+                    if (!GameSnapshotFile.TryLoad(savePath, out var snapshot, out var error) || snapshot is null)
+                    {
+                        output.WriteLine(error);
+                        break;
+                    }
+
+                    var game = GameSnapshotReader.Restore(snapshot);
+                    output.WriteLine($"Гуси — {snapshot.GeesePlayerName}. Лиса — {snapshot.FoxPlayerName}.");
+                    BoardRenderer.Draw(output, game);
+                    if (!Play(game, snapshot.GeesePlayerName, snapshot.FoxPlayerName,
+                        input, output, savePath, snapshot.GameId))
+                    {
+                        return;
+                    }
                     break;
                 case "3":
-                    output.WriteLine("Таблица рекордов пока недоступна.");
+                    ShowRecords(output, ResultsPath(savePath));
                     break;
                 case "4":
                 case null:
@@ -45,7 +58,47 @@ public static class Program
         }
     }
 
-    public static bool Run(TextWriter output, TextReader? input = null)
+    private static string ResultsPath(string savePath)
+    {
+        return Path.Combine(Path.GetDirectoryName(savePath) ?? "", "results.json");
+    }
+
+    private static void ShowRecords(TextWriter output, string path)
+    {
+        try
+        {
+            var results = MatchResultFile.Load(path);
+            if (results.Count == 0)
+            {
+                output.WriteLine("Пока нет завершённых партий.");
+                return;
+            }
+
+            if (results.Any(result => result is null || string.IsNullOrWhiteSpace(result.WinnerName)))
+            {
+                output.WriteLine("Файл рекордов повреждён.");
+                return;
+            }
+
+            output.WriteLine("Рекорды — количество побед");
+            int place = 1;
+            foreach (var player in Leaderboard.GetRanking(results))
+            {
+                output.WriteLine($"{place}. {player.Name} — {player.Wins}");
+                place++;
+            }
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            output.WriteLine("Файл рекордов повреждён.");
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            output.WriteLine("Не удалось прочитать файл рекордов.");
+        }
+    }
+
+    public static bool Run(TextWriter output, TextReader? input = null, string savePath = "data/save.json")
     {
         output.WriteLine("Лиса и гуси");
         var game = GameState.CreateInitial();
@@ -68,13 +121,13 @@ public static class Program
         }
 
         output.WriteLine($"Гуси — {geesePlayer}. Лиса — {foxPlayer}.");
-        return Play(game, geesePlayer, foxPlayer, input, output);
+        return Play(game, geesePlayer, foxPlayer, input, output, savePath);
     }
 
     public static bool Play(GameState game, string geesePlayer, string foxPlayer,
-        TextReader input, TextWriter output, string savePath = "data/save.json")
+        TextReader input, TextWriter output, string savePath = "data/save.json", Guid? savedGameId = null)
     {
-        Guid gameId = Guid.NewGuid();
+        Guid gameId = savedGameId ?? Guid.NewGuid();
         while (true)
         {
             Side? winner = GameResult.GetWinner(game);
@@ -83,24 +136,39 @@ public static class Program
                 string player = winner == Side.Geese ? geesePlayer : foxPlayer;
                 string side = winner == Side.Geese ? "гуси" : "лиса";
                 output.WriteLine($"Победитель — {player} ({side}).");
+                try
+                {
+                    var result = new MatchResult(gameId, player, winner.Value);
+                    MatchResultFile.Add(ResultsPath(savePath), result);
+                }
+                catch (Exception writeError) when (writeError is IOException or UnauthorizedAccessException
+                    or System.Text.Json.JsonException)
+                {
+                    output.WriteLine("Не удалось записать результат партии.");
+                }
                 return true;
             }
 
             string currentPlayer = game.SideToMove == Side.Geese ? geesePlayer : foxPlayer;
             output.WriteLine($"Ходит {currentPlayer}");
-            output.WriteLine("Введите ход (например, C3 C4) или save для сохранения:");
+            output.WriteLine("Введите ход (например, C3 C4) или команду (save — сохранить, pause — сохранить и выйти в меню):");
             string? line = input.ReadLine();
             if (line is null)
             {
                 return false;
             }
 
-            if (line.Trim().Equals("save", StringComparison.OrdinalIgnoreCase))
+            bool pause = line.Trim().Equals("pause", StringComparison.OrdinalIgnoreCase);
+            if (pause || line.Trim().Equals("save", StringComparison.OrdinalIgnoreCase))
             {
                 var snapshot = GameSnapshotFactory.Create(gameId, foxPlayer, geesePlayer,
                     game.SideToMove, game.CapturedGeese, game.Pieces);
                 bool saved = GameSnapshotFile.TrySave(savePath, snapshot, out string? saveError);
                 output.WriteLine(saved ? "Партия сохранена." : saveError);
+                if (saved && pause)
+                {
+                    return true;
+                }
                 continue;
             }
 

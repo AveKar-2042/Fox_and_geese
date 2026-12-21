@@ -32,6 +32,17 @@ public static class MatchResultFile
         using var fileLock = File.Open(destination + ".lock", FileMode.OpenOrCreate,
             FileAccess.Write, FileShare.None);
         var results = Load(destination).ToList();
+        if (results.Any(item => item is null || string.IsNullOrWhiteSpace(item.WinnerName)))
+        {
+            throw new JsonException("Повреждена запись в таблице результатов.");
+        }
+
+        // Повторная загрузка той же партии не должна приносить ещё одну победу.
+        if (results.Any(item => item.GameId == result.GameId))
+        {
+            return;
+        }
+
         results.Add(result);
 
         string temporary = destination + "." + Guid.NewGuid().ToString("N") + ".tmp";
